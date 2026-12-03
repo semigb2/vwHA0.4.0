@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "vwHA — telefon",
+        "description": "Podaj adres telefonu i token mostu. Aplikacja Volkswagen powinna być otwarta na przeglądzie pojazdu.",
+        "data": {
+          "host": "Adres IPv4 telefonu",
+          "port": "Port API",
+          "token": "Token mostu"
+        }
+      },
+      "reconfigure": {
+        "title": "Zmień połączenie z telefonem",
+        "description": "Podaj adres telefonu i token mostu. Aplikacja Volkswagen powinna być otwarta na przeglądzie pojazdu.",
+        "data": {
+          "host": "Adres IPv4 telefonu",
+          "port": "Port API",
+          "token": "Token mostu"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Zmień połączenie z telefonem",
+        "description": "Podaj adres telefonu i token mostu. Aplikacja Volkswagen powinna być otwarta na przeglądzie pojazdu.",
+        "data": {
+          "host": "Adres IPv4 telefonu",
+          "port": "Port API",
+          "token": "Token mostu"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Nieprawidłowy token mostu.",
+      "cannot_connect": "Nie można połączyć się z mostem na telefonie."
+    },
+    "abort": {
+      "already_configured": "Ten telefon jest już skonfigurowany.",
+      "wrong_device": "To inny telefon niż zapisany w tej integracji.",
+      "reconfigure_successful": "Połączenie zaktualizowane.",
+      "reauth_successful": "Token zaktualizowany."
+    }
+  }
+}

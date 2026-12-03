@@ -1,0 +1,7 @@
+{
+  "name": "vwHA Telefon",
+  "homeassistant": "2025.10.0",
+  "zip_release": true,
+  "filename": "vwha_phone.zip",
+  "render_readme": true
+}

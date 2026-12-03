@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "vwHA phone",
+        "description": "Open the Volkswagen app on the vehicle overview, then enter the local phone address and bridge token.",
+        "data": {
+          "host": "Phone IPv4 address",
+          "port": "API port",
+          "token": "Bridge token"
+        }
+      },
+      "reconfigure": {
+        "title": "vwHA phone",
+        "description": "Open the Volkswagen app on the vehicle overview, then enter the local phone address and bridge token.",
+        "data": {
+          "host": "Phone IPv4 address",
+          "port": "API port",
+          "token": "Bridge token"
+        }
+      },
+      "reauth_confirm": {
+        "title": "vwHA phone",
+        "description": "Open the Volkswagen app on the vehicle overview, then enter the local phone address and bridge token.",
+        "data": {
+          "host": "Phone IPv4 address",
+          "port": "API port",
+          "token": "Bridge token"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid bridge token.",
+      "cannot_connect": "Cannot connect to the phone bridge."
+    },
+    "abort": {
+      "already_configured": "Phone already configured.",
+      "wrong_device": "This is a different phone.",
+      "reconfigure_successful": "Connection updated.",
+      "reauth_successful": "Token updated."
+    }
+  }
+}

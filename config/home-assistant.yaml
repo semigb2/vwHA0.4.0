@@ -1,0 +1,71 @@
+# Włącz jako pakiet HA albo scal sekcję rest z istniejącą konfiguracją.
+# W secrets.yaml dodaj:
+# vwha_phone_state_url: "http://192.168.0.185:8129/v1/state/full"
+# vwha_phone_token: "TOKEN_Z_PLIKU_secrets/api-token.txt"
+rest:
+  - resource: !secret vwha_phone_state_url
+    headers:
+      X-Token: !secret vwha_phone_token
+    scan_interval: 120
+    timeout: 90
+    sensor:
+      - name: "VW Telefon ekran"
+        unique_id: vwha_phone_screen_status
+        value_template: "{{ 'odczyt dostępny' if value_json.available else 'brak odczytu' }}"
+        json_attributes:
+          - source
+          - observed_at
+          - vehicle_reported_at
+          - app_version
+          - reason
+      - name: "VW Zasięg elektryczny"
+        unique_id: vwha_phone_electric_range
+        device_class: distance
+        unit_of_measurement: km
+        state_class: measurement
+        availability: "{{ value_json.available and value_json.get('values', {}).get('electric_range_km') is number }}"
+        value_template: "{{ value_json.get('values', {}).get('electric_range_km') }}"
+      - name: "VW Akumulator"
+        unique_id: vwha_phone_battery_soc
+        device_class: battery
+        unit_of_measurement: "%"
+        state_class: measurement
+        availability: "{{ value_json.available and value_json.get('values', {}).get('battery_soc') is number }}"
+        value_template: "{{ value_json.get('values', {}).get('battery_soc') }}"
+      - name: "VW Przebieg"
+        unique_id: vwha_phone_odometer
+        device_class: distance
+        unit_of_measurement: km
+        state_class: total_increasing
+        availability: "{{ value_json.available and value_json.get('values', {}).get('odometer_km') is number }}"
+        value_template: "{{ value_json.get('values', {}).get('odometer_km') }}"
+      - name: "VW Ładowanie"
+        unique_id: vwha_phone_charging
+        availability: "{{ value_json.available and 'charging' in value_json.get('values', {}) }}"
+        value_template: "{{ 'w toku' if value_json.get('values', {}).get('charging') else 'wyłączone' }}"
+      - name: "VW Pozostały czas ładowania"
+        unique_id: vwha_phone_charging_remaining
+        device_class: duration
+        unit_of_measurement: min
+        availability: "{{ value_json.available and value_json.get('values', {}).get('charging_remaining_minutes') is number }}"
+        value_template: "{{ value_json.get('values', {}).get('charging_remaining_minutes') }}"
+      - name: "VW Limit ładowania"
+        unique_id: vwha_phone_charge_limit
+        unit_of_measurement: "%"
+        availability: "{{ value_json.available and value_json.get('values', {}).get('charge_limit_soc') is number }}"
+        value_template: "{{ value_json.get('values', {}).get('charge_limit_soc') }}"
+      - name: "VW Moc ładowania"
+        unique_id: vwha_phone_charging_power
+        device_class: power
+        unit_of_measurement: kW
+        state_class: measurement
+        availability: "{{ value_json.available and value_json.get('values', {}).get('charging_power_kw') is number }}"
+        value_template: "{{ value_json.get('values', {}).get('charging_power_kw') }}"
+      - name: "VW Zamki"
+        unique_id: vwha_phone_lock_state
+        availability: "{{ value_json.available and 'locked' in value_json.get('values', {}) }}"
+        value_template: "{{ 'zablokowane' if value_json.get('values', {}).get('locked') else 'odblokowane' }}"
+      - name: "VW Klimatyzacja"
+        unique_id: vwha_phone_climate_state
+        availability: "{{ value_json.available and 'climate_active' in value_json.get('values', {}) }}"
+        value_template: "{{ 'włączona' if value_json.get('values', {}).get('climate_active') else 'wyłączona' }}"

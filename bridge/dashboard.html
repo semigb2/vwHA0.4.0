@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>vwHA · telefon</title>
+<style>
+body{font:16px system-ui;background:#0d1726;color:#eef3fb;max-width:760px;margin:32px auto;padding:0 20px}h1{font-size:30px}section{background:#18263a;padding:20px;border-radius:14px;margin:16px 0}label{display:block;margin:10px 0}input,select,button{font:inherit;padding:12px;border-radius:8px;border:1px solid #53677f;box-sizing:border-box}input,select{background:#0d1726;color:inherit}input[type=password]{width:100%}button{background:#8acbff;color:#081522;cursor:pointer;margin:8px 8px 0 0}button:disabled{opacity:.5;cursor:wait}pre{white-space:pre-wrap;overflow-wrap:anywhere}p{line-height:1.55}.muted{color:#bac9da}#status{min-height:25px}dt{color:#bac9da}dd{margin:2px 0 14px;font-size:21px}
+</style>
+<h1>vwHA · telefon</h1><p class="muted">Aplikacja Volkswagen ↔ lokalne API ↔ Home Assistant</p>
+<section><label>Token dostępu<input id="token" type="password" autocomplete="off" placeholder="Token mostu — nie hasło Volkswagen"></label>
+<button id="connect">Sprawdź połączenie</button><button id="read">Odczytaj dane auta</button>
+<p class="muted">Token pozostaje w tym polu do zamknięcia strony. Odczyt otwiera szczegóły w aplikacji na telefonie i może potrwać około minuty.</p></section>
+<section><h2>Dane pojazdu</h2><dl id="values"><dd>Wprowadź token i odczytaj dane.</dd></dl></section>
+<section><h2>Ładowanie</h2><label>Docelowe naładowanie <select id="limit"><option>50</option><option>60</option><option>70</option><option selected>80</option><option>90</option><option>100</option></select> %</label><button id="setlimit">Ustaw limit</button></section>
+<section><h2>Klimatyzacja</h2><label>Temperatura <input id="temperature" type="number" min="16" max="29.5" step="0.5" value="21"> °C</label>
+<button id="start">Włącz z tą temperaturą</button><button id="temp">Ustaw temperaturę</button><button id="stop">Wyłącz klimatyzację</button>
+<p class="muted">Zmiana temperatury może zostać wysłana do auta od razu. Duża zmiana wymaga kilku ruchów skali i może potrwać dłużej.</p></section>
+<section><p id="status" role="status">Gotowy do połączenia.</p><pre id="details"></pre></section>
+<p class="muted">Potwierdzenie oznacza odczyt stanu w oficjalnej aplikacji. Aplikacja vwHA Most uruchamia API po restarcie Androida. Jeśli telefon ma PIN, odblokuj go po uruchomieniu.</p>
+<script>
+const $=id=>document.getElementById(id);let busy=false;
+function state(text){$('status').textContent=text}
+function lock(value){busy=value;document.querySelectorAll('button').forEach(b=>b.disabled=value)}
+async function api(path,body){if(!$('token').value.trim())throw Error('Wpisz token z pliku secrets/api-token.txt.');let response=await fetch(path,{method:body?'POST':'GET',headers:{'X-Token':$('token').value.trim(),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});let data=await response.json();if(!response.ok)throw Error(data.error||'Błąd HTTP '+response.status);return data}
+const labels={battery_soc:['Akumulator','%'],electric_range_km:['Zasięg',' km'],charge_limit_soc:['Ładowanie do','%'],charging_remaining_minutes:['Pozostałe ładowanie',' min'],charging_power_kw:['Moc ładowania',' kW'],odometer_km:['Przebieg',' km'],target_temperature_c:['Temperatura zadana','°C'],charging:['Ładowanie',''],climate_active:['Klimatyzacja',''],locked:['Zamki','']};
+function show(data){$('values').replaceChildren();for(const [key,[name,unit]]of Object.entries(labels)){if(!(key in(data.values||{})))continue;let value=data.values[key];if(typeof value==='boolean')value=key==='locked'?(value?'zablokowane':'odblokowane'):(value?'włączone':'wyłączone');let dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=name;dd.textContent=value+unit;$('values').append(dt,dd)}if(data.values?.charge_limit_soc)$('limit').value=data.values.charge_limit_soc;if(data.values?.target_temperature_c)$('temperature').value=data.values.target_temperature_c;$('details').textContent=JSON.stringify(data,null,2)}
+async function action(work){if(busy)return;lock(true);try{await work()}catch(error){state(error.message)}finally{lock(false)}}
+const reasons={open_vw_vehicle_overview:'Otwórz przegląd pojazdu w aplikacji Volkswagen.',unlock_phone_and_enable_vwha_accessibility:'Odblokuj telefon i włącz usługę dostępności vwHA w ustawieniach Androida.',navigation_not_verified_for_app_version:'Ta wersja aplikacji Volkswagen nie ma jeszcze sprawdzonej nawigacji.'};
+$('connect').onclick=()=>action(async()=>{let data=await api('/health');state(data.transport==='android-accessibility'&&!data.accessibility_ready?'API działa. Włącz usługę dostępności vwHA w telefonie.':'Połączono. Most '+data.version)});
+$('read').onclick=()=>action(async()=>{state('Odczytuję ekran, szczegóły i raport…');let data=await api('/v1/state/full');show(data);state(data.available?'Odczyt zakończony.':reasons[data.reason]||'Brak odczytu: '+data.reason)});
+async function command(payload){await action(async()=>{let id=Date.now()+'_'+Math.random().toString(36).slice(2,12);let job=await api('/v1/commands',{id,...payload});state('Polecenie przyjęte. Sprawdzam wynik…');for(let i=0;i<150;i++){if(!['pending','running'].includes(job.status)){state(job.status==='app_confirmed'?'Stan potwierdzony w aplikacji VW.':'Wynik: '+job.status);$('details').textContent=JSON.stringify(job,null,2);return}await new Promise(r=>setTimeout(r,2000));job=await api('/v1/commands/'+id)}state('Operacja nadal trwa. Nie ponawiaj polecenia; identyfikator: '+id)})}
+$('setlimit').onclick=()=>command({action:'charge_limit',percent:Number($('limit').value)});
+$('start').onclick=()=>command({action:'climate',enabled:true,temperature_c:Number($('temperature').value)});
+$('temp').onclick=()=>command({action:'temperature',temperature_c:Number($('temperature').value)});
+$('stop').onclick=()=>command({action:'climate',enabled:false});
+</script></html>
