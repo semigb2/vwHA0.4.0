@@ -30,7 +30,7 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout layout=new LinearLayout(this);layout.setOrientation(1);layout.setPadding(35,45,35,35);
         ScrollView scroll=new ScrollView(this);scroll.addView(layout);setContentView(scroll);
-        TextView title=new TextView(this);title.setText("vwHA Most 0.4.0");title.setTextSize(28);layout.addView(title);
+        TextView title=new TextView(this);title.setText("vwHA Most 0.4.3");title.setTextSize(28);layout.addView(title);
         status=new TextView(this);status.setTextSize(18);layout.addView(status);
         button(layout,"Uruchom most",()->BridgeService.start(this));
         button(layout,"Włącz dostępność vwHA",()->startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));

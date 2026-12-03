@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'dist'
@@ -36,10 +37,11 @@ def main():
         source_files += files(ROOT / folder)
     archive(OUT / f'vwHA-source-{VERSION}.zip', [(p, p.relative_to(ROOT).as_posix()) for p in source_files])
     jar = OUT / 'vwha-phone-bridge.jar'
-    if jar.exists():
+    bridge_version = ET.parse(ROOT / 'android/AndroidManifest.xml').getroot().get('{http://schemas.android.com/apk/res/android}versionName')
+    apk = OUT / f'vwHA-bridge-{bridge_version}.apk'
+    if jar.exists() or apk.exists():
         entries = [(p, p.relative_to(ROOT).as_posix()) for p in source_files if not p.is_relative_to(COMPONENT)]
-        entries.append((jar, 'dist/vwha-phone-bridge.jar'))
-        apk=OUT / f'vwHA-bridge-{VERSION}.apk'
+        if jar.exists():entries.append((jar, 'dist/vwha-phone-bridge.jar'))
         if apk.exists():entries.append((apk,apk.relative_to(ROOT).as_posix()))
         archive(OUT / f'vwHA-phone-{VERSION}.zip', entries)
 

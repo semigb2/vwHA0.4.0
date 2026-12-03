@@ -39,5 +39,19 @@
       "reconfigure_successful": "Connection updated.",
       "reauth_successful": "Token updated."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Data polling",
+        "description": "Polling interval: 30–3600 seconds. A read-now button is available on the device.",
+        "data": {
+          "scan_interval": "Polling interval (seconds)"
+        }
+      }
+    },
+    "error": {
+      "invalid_interval": "Enter an interval between 30 and 3600 seconds."
+    }
   }
 }

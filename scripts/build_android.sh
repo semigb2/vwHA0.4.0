@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 : "${ANDROID_HOME:?Ustaw ANDROID_HOME na SDK}"
 tools="$ANDROID_HOME/build-tools/${BUILD_TOOLS_VERSION:-35.0.0}"
 platform="$ANDROID_HOME/platforms/android-${ANDROID_PLATFORM:-36}/android.jar"
+app_version=$(python3 -c 'import xml.etree.ElementTree as E; print(E.parse("android/AndroidManifest.xml").getroot().get("{http://schemas.android.com/apk/res/android}versionName"))')
 work=$(mktemp -d /tmp/vwha-apk.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/dex" "$work/assets" dist secrets
@@ -28,6 +29,6 @@ export VWHA_STORE_PASSWORD="${VWHA_STORE_PASSWORD:-android}"
 if [ ! -f "$key" ]; then
   "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storepass:env VWHA_STORE_PASSWORD -keypass:env VWHA_STORE_PASSWORD -alias androiddebugkey -dname 'CN=vwHA development' -keyalg RSA -keysize 2048 -validity 10000 >/dev/null 2>&1
 fi
-PATH="$JAVA_HOME/bin:$PATH" "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass env:VWHA_STORE_PASSWORD --key-pass env:VWHA_STORE_PASSWORD --out dist/vwHA-bridge-0.4.0.apk "$work/aligned.apk"
-PATH="$JAVA_HOME/bin:$PATH" "$tools/apksigner" verify dist/vwHA-bridge-0.4.0.apk
-echo 'Zbudowano dist/vwHA-bridge-0.4.0.apk; klucz podpisu zachowaj prywatnie.'
+PATH="$JAVA_HOME/bin:$PATH" "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass env:VWHA_STORE_PASSWORD --key-pass env:VWHA_STORE_PASSWORD --out "dist/vwHA-bridge-$app_version.apk" "$work/aligned.apk"
+PATH="$JAVA_HOME/bin:$PATH" "$tools/apksigner" verify "dist/vwHA-bridge-$app_version.apk"
+echo "Zbudowano dist/vwHA-bridge-$app_version.apk; klucz podpisu zachowaj prywatnie."

@@ -15,7 +15,7 @@ import org.json.JSONObject;
 
 /** Local, token-protected bridge running as the Android shell user. */
 public final class PhoneBridge {
-    static final String VERSION = "0.4.0";
+    static final String VERSION = "0.4.3";
     static final String PACKAGE = "com.volkswagen.weconnect";
     static final int MAX_BODY = 65536, MAX_OUTPUT = 8 * 1024 * 1024;
     static final Object COMMAND_LOCK = new Object();
@@ -25,6 +25,7 @@ public final class PhoneBridge {
     static final ExecutorService COMMANDS = Executors.newSingleThreadExecutor();
     static boolean commandActive;
     static Path jobsFile;
+    static ReadRecovery recovery;
     static String phoneId;
     public static volatile DeviceBackend backend;
     static final ExecutorService CLIENTS = new ThreadPoolExecutor(2, 4, 30,
@@ -37,6 +38,8 @@ public final class PhoneBridge {
             .trim().getBytes(StandardCharsets.UTF_8);
         if (token.length < 32) throw new IllegalArgumentException("Token too short");
         jobsFile=Paths.get(args[0]).resolveSibling("commands.json");
+        recovery=new ReadRecovery(jobsFile.resolveSibling("read-recovery.json"));
+        DiagnosticStore.folder=jobsFile.resolveSibling("diagnostics");
         Path identity=jobsFile.resolveSibling("bridge-id");
         if(!Files.exists(identity))Files.write(identity,UUID.randomUUID().toString().getBytes(StandardCharsets.UTF_8));
         phoneId="vwha-"+new String(Files.readAllBytes(identity),StandardCharsets.UTF_8).trim();
@@ -181,9 +184,19 @@ public final class PhoneBridge {
                     respond(client, 400, error("empty_or_invalid_command")); return;
                 }
                 synchronized (COMMAND_LOCK) { respond(client, 200, run(command)); }
-            } else if (method.equals("GET") && (path.equals("/v1/state") || path.equals("/v1/state/full"))) {
+            } else if (method.equals("GET") && path.equals("/v1/diagnostics")) {
+                respond(client,200,DiagnosticStore.list());
+            } else if (method.equals("GET") && path.startsWith("/v1/diagnostics/") && path.endsWith(".png")) {
+                Path image=DiagnosticStore.image(path.substring(16,path.length()-4));
+                if(image==null){respond(client,404,error("not_found"));return;}
+                byte[] png=Files.readAllBytes(image);
+                client.getOutputStream().write(("HTTP/1.1 200 OK\r\nContent-Type: image/png\r\nContent-Length: "+png.length+"\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                client.getOutputStream().write(png);
+            } else if(method.equals("POST") && path.equals("/v1/diagnostics/capture")) {
+                synchronized(COMMAND_LOCK){respond(client,200,DiagnosticStore.record("manual",new JSONObject().put("reason","manual_capture"),capture()));}
+            } else if (method.equals("GET") && (path.equals("/v1/state") || path.equals("/v1/state/full") || path.equals("/v1/state/full/manual"))) {
                 synchronized (COMMAND_LOCK) {
-                    respond(client, 200, path.endsWith("/full") ? fullSnapshot() : snapshot());
+                    respond(client, 200, path.equals("/v1/state") ? snapshot() : fullSnapshot(path.endsWith("/manual")));
                 }
             } else { respond(client, 404, error("not_found")); }
         } catch (Exception failure) {
@@ -359,13 +372,29 @@ public final class PhoneBridge {
         }
     }
 
-    static JSONObject fullSnapshot() throws Exception {
+    static JSONObject fullSnapshot(boolean manual) throws Exception {
+        if(backend==null || recovery==null)return fullSnapshotOnce();
+        return recovery.run(manual,new ReadRecovery.Operations(){
+            public JSONObject read() throws Exception{return fullSnapshotOnce();}
+            public Document current() throws Exception{return capture();}
+            public boolean ready(){return backend.ready();}
+            public boolean commandActive(){synchronized(JOBS){return commandActive;}}
+            public boolean reopen() throws Exception{return backend.reopenApp();}
+            public JSONObject diagnose(String phase,JSONObject result,Document doc) throws Exception{return DiagnosticStore.record(phase,result,doc);}
+            public long now(){return System.currentTimeMillis();}
+        });
+    }
+
+    static JSONObject fullSnapshotOnce() throws Exception {
         JSONObject result = envelope();
         if(backend!=null && !backend.prepareRead())return result.put("reason","unlock_phone_and_enable_vwha_accessibility");
         if (!"4.10.1".equals(result.getString("app_version"))) {
             return result.put("reason", "navigation_not_verified_for_app_version");
         }
-        Document home = Controls.home(capture());
+        Document initial=capture();
+        String overlay=Controls.overlayReason(initial);
+        if(overlay!=null)return result.put("reason",overlay);
+        Document home = Controls.home(initial);
         // Restore only known app screens. Never dismiss an arbitrary dialog.
         Element range = find(home, "rangeTile", null);
         if (range == null) return result.put("reason", "open_vw_vehicle_overview");

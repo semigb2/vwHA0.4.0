@@ -39,5 +39,19 @@
       "reconfigure_successful": "Połączenie zaktualizowane.",
       "reauth_successful": "Token zaktualizowany."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Odczyt danych",
+        "description": "Interwał 30–3600 sekund. Ręczny odczyt jest dostępny jako przycisk urządzenia.",
+        "data": {
+          "scan_interval": "Interwał odczytu (sekundy)"
+        }
+      }
+    },
+    "error": {
+      "invalid_interval": "Podaj liczbę sekund od 30 do 3600."
+    }
   }
 }

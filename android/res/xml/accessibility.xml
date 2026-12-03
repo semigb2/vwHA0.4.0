@@ -2,5 +2,5 @@
   android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeWindowsChanged"
   android:accessibilityFeedbackType="feedbackGeneric"
   android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
-  android:canRetrieveWindowContent="true" android:canPerformGestures="true"
+  android:canRetrieveWindowContent="true" android:canPerformGestures="true" android:canTakeScreenshot="true"
   android:notificationTimeout="100" android:packageNames="com.volkswagen.weconnect"/>

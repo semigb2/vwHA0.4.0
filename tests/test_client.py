@@ -20,16 +20,18 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         self.received = []
         self.status = 'app_confirmed'
         self.force_status = None
+        self.force_reason = 'failure'
+        self.outcome = {'submitted': False}
 
         async def handler(request):
             if request.headers.get('X-Token') != 'secret-test-token':
                 return web.json_response({'error': 'invalid_token'}, status=403)
             if self.force_status:
-                return web.json_response({'error': 'failure'}, status=self.force_status)
+                return web.json_response({'error': self.force_reason}, status=self.force_status)
             if request.method == 'POST':
                 self.received.append(await request.json())
-                return web.json_response({'status': self.status, 'result': {'submitted': False}}, status=202)
-            return web.json_response({'connected': True, 'status': self.status, 'result': {'submitted': False}})
+                return web.json_response({'status': self.status, 'result': self.outcome}, status=202)
+            return web.json_response({'connected': True, 'status': self.status, 'result': self.outcome})
 
         app = web.Application()
         app.router.add_route('*', '/{path:.*}', handler)
@@ -71,3 +73,40 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(self.module.BridgeError) as caught:
             await self.client.request('/health')
         self.assertNotIn(self.client.token, str(caught.exception))
+
+    async def test_unconfirmed_save_keeps_phone_reason_and_values(self):
+        self.status = 'unknown'
+        self.outcome = {'error': 'save_sent_limit_not_confirmed', 'submitted': True,
+                        'requested_percent': 100, 'observed_percent': 90}
+        with self.assertRaises(self.module.BridgeCommandError) as caught:
+            await self.client.command('charge_limit', percent=100)
+        message = str(caught.exception)
+        self.assertIn('45 sekund', message)
+        self.assertIn('100%', message)
+        self.assertIn('90%', message)
+        self.assertIn(self.received[0]['id'], message)
+        self.assertNotIn('Utracono połączenie', message)
+        self.assertEqual(len(self.received), 1)
+
+    async def test_dialog_is_actionable_without_automatic_retry(self):
+        self.status = 'failed'
+        self.outcome = {'error': 'energy_warning_requires_attention', 'submitted': False}
+        with self.assertRaises(self.module.BridgeCommandError) as caught:
+            await self.client.command('charge_limit', percent=100)
+        self.assertIn('ostrzeżenie o zużyciu energii', str(caught.exception))
+        self.assertEqual(len(self.received), 1)
+
+    async def test_unrecognised_error_text_cannot_echo_token(self):
+        self.status = 'unknown'
+        self.outcome = {'error': self.client.token, 'submitted': True}
+        with self.assertRaises(self.module.BridgeCommandError) as caught:
+            await self.client.command('charge_limit', percent=100)
+        self.assertNotIn(self.client.token, str(caught.exception))
+
+    async def test_busy_rejection_is_not_reported_as_lost_connection(self):
+        self.force_status = 409
+        self.force_reason = 'another_command_is_running'
+        with self.assertRaises(self.module.BridgeRequestError) as caught:
+            await self.client.command('charge_limit', percent=100)
+        self.assertIn('inną komendę', str(caught.exception))
+        self.assertEqual(self.received, [])

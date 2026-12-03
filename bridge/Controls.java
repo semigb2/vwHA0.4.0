@@ -42,9 +42,45 @@ final class Controls {
         return title!=null && title.getAttribute("text").equals("Ustawienia") && find(doc,"subtitle")!=null;
     }
     static boolean climate(Document doc) {return find(doc,"clima_compose_view")!=null && (find(doc,"cta_start")!=null || find(doc,"cta_stop")!=null);}
+    static boolean pendingSave(Document doc) {
+        Element save=find(doc,"vwd_save_button");
+        return save!=null && "true".equals(save.getAttribute("enabled"));
+    }
+    static boolean syncing(Document doc) {
+        Element label=find(doc,"vwd_progress_text");
+        if(label!=null && !label.getAttribute("text").trim().isEmpty())return true;
+        if(doc==null)return false;
+        NodeList list=doc.getElementsByTagName("node");
+        for(int i=0;i<list.getLength();i++) {
+            Element n=(Element)list.item(i);
+            if("false".equals(n.getAttribute("visible")))continue;
+            String clazz=n.getAttribute("class").toLowerCase(Locale.ROOT);
+            if(clazz.contains("progressbar") || clazz.contains("progressindicator"))return true;
+        }
+        return false;
+    }
+    static String overlayReason(Document doc) {
+        if(doc==null)return null;
+        boolean dialog=find(doc,"alertTitle")!=null || find(doc,"parentPanel")!=null
+            || (find(doc,"button1")!=null && find(doc,"message")!=null);
+        StringBuilder text=new StringBuilder();
+        NodeList list=doc.getElementsByTagName("node");
+        for(int i=0;i<list.getLength();i++) {
+            Element n=(Element)list.item(i);
+            if("false".equals(n.getAttribute("visible")))continue;
+            text.append(' ').append(n.getAttribute("text")).append(' ').append(n.getAttribute("content-desc"));
+        }
+        String s=text.toString().toLowerCase(Locale.ROOT);
+        boolean knownPage=settings(doc) || climate(doc) || find(doc,"rangeTile")!=null;
+        if(dialog || !knownPage) {
+            if((s.contains("ocen") || s.contains("opini") || s.contains("rate this")) && (s.contains("aplikacj") || s.contains("app")))return "rating_prompt_requires_attention";
+            if((s.contains("zużyci") && (s.contains("energi") || s.contains("akumulator"))) || s.contains("energy consumption"))return "energy_warning_requires_attention";
+        }
+        return dialog?"app_dialog_requires_attention":null;
+    }
     static Document home(Document doc) throws Exception {
         for(int attempt=0;attempt<4;attempt++) {
-            if(doc==null || find(doc,"vwd_save_button")!=null)return null;
+            if(doc==null || pendingSave(doc) || overlayReason(doc)!=null)return null;
             if(find(doc,"rangeTile")!=null)return doc;
             if(settings(doc) || climate(doc)) {
                 if(!tap(find(doc,"vwd_navigation_button")))return null;
@@ -83,6 +119,7 @@ final class Controls {
         NodeList nodes=doc.getElementsByTagName("node");
         for(int i=0;i<nodes.getLength();i++) {
             Element n=(Element)nodes.item(i);
+            if("false".equals(n.getAttribute("visible")))continue;
             String s=(n.getAttribute("text")+" "+n.getAttribute("content-desc")).toLowerCase(Locale.ROOT);
             if(s.contains("zbyt wiele") || s.contains("too many requests") || s.contains("przekroczono") || s.contains("nie można pobrać"))return true;
         }
@@ -92,8 +129,10 @@ final class Controls {
         if(PhoneBridge.backend!=null && !PhoneBridge.backend.prepareRead())return failed("unlock_phone_and_enable_vwha_accessibility",false);
         if(!PhoneBridge.appVersion().equals("4.10.1"))return failed("unmapped_app_version",false);
         Document doc=capture();
+        String overlay=overlayReason(doc);
+        if(overlay!=null)return failed(overlay,false);
         if(blocked(doc))return failed("screen_unreadable_or_app_refused_requests",false);
-        if(find(doc,"vwd_save_button")!=null)return failed("existing_unsaved_change_finish_it_in_app",false);
+        if(pendingSave(doc))return failed("existing_unsaved_change_finish_it_in_app",false);
         return request.getString("action").equals("charge_limit")?charge(request,doc):climateCommand(request,doc);
     }
     static JSONObject charge(JSONObject request,Document doc) throws Exception {
@@ -114,28 +153,24 @@ final class Controls {
         int x=(int)Math.round(start+(target-50)/50.0*(end-start));
         PhoneBridge.run("input tap "+x+" "+((v[1]+v[3])/2));Thread.sleep(900);
         doc=capture();JSONObject staged=PhoneBridge.parseDocument(doc);
-        if(staged.optInt("charge_limit_soc",-1)!=target || find(doc,"vwd_save_button")==null) {
+        if(staged.optInt("charge_limit_soc",-1)!=target || !pendingSave(doc)) {
             // Return the staged thumb to the original value. Never save a mismatch.
             int restore=(int)Math.round(start+(current-50)/50.0*(end-start));
             if(settings(doc)) {PhoneBridge.run("input tap "+restore+" "+((v[1]+v[3])/2));Thread.sleep(900);doc=capture();}
-            if(doc!=null && find(doc,"vwd_save_button")==null)home(doc);
+            if(doc!=null && !pendingSave(doc))home(doc);
             return failed("slider_readback_mismatch_change_not_saved_check_app",false);
         }
         if(blocked(doc))return failed("app_refused_before_save_change_not_saved_check_app",false);
         if(!tap(find(doc,"vwd_save_button")))return failed("save_not_available_change_not_saved_check_app",false);
-        for(int i=0;i<5;i++) {
-            doc=capture();
-            if(blocked(doc))return failed("app_refused_after_save",true);
-            if(settings(doc) && find(doc,"vwd_save_button")==null && find(doc,"vwd_progress_text")==null)break;
-            Thread.sleep(600);
-        }
-        // Reopen the settings page so a merely staged thumb is not confirmation.
-        doc=home(doc);doc=openSettings(doc);
-        if(doc==null)return failed("save_sent_readback_unavailable",true);
-        JSONObject after=PhoneBridge.parseDocument(doc);
-        boolean correct=after.optInt("charge_limit_soc",-1)==target && find(doc,"vwd_save_button")==null;
-        home(doc);
-        return correct?confirmed(after,true):failed("save_sent_limit_not_confirmed",true);
+        return ChargeVerifier.verify(target,new ChargeVerifier.Screens(){
+            public Document capture() throws Exception{return Controls.capture();}
+            public Document reopen(Document current) throws Exception {
+                Document overview=home(current);
+                return overview==null?null:openSettings(overview);
+            }
+            public long now(){return System.nanoTime()/1000000;}
+            public void pause(long millis) throws Exception{Thread.sleep(millis);}
+        });
     }
     static List<Element> dialLabels(Document doc) {
         Element dial=find(doc,"clima_compose_view");List<Element> out=new ArrayList<>();

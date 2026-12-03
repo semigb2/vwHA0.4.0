@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import secrets
 import re
+import xml.etree.ElementTree as ET
 
 ROOT=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
@@ -21,7 +22,8 @@ def call(*parts,input=None):
     return result.stdout
 
 
-apk=ROOT/'dist/vwHA-bridge-0.4.0.apk'
+version=ET.parse(ROOT/'android/AndroidManifest.xml').getroot().get('{http://schemas.android.com/apk/res/android}versionName')
+apk=ROOT/f'dist/vwHA-bridge-{version}.apk'
 if not apk.exists():raise SystemExit('Zbuduj APK przez scripts/build_android.sh')
 folder=ROOT/'secrets';folder.mkdir(exist_ok=True)
 token=folder/'api-token.txt'

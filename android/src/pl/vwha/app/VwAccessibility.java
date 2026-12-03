@@ -4,6 +4,11 @@ import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.Bitmap;
+import android.hardware.HardwareBuffer;
+import android.os.Build;
+import android.view.Display;
+import java.io.FileOutputStream;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.accessibility.AccessibilityEvent;
@@ -40,10 +45,33 @@ public class VwAccessibility extends AccessibilityService {
         node.setAttribute("enabled",String.valueOf(info.isEnabled()));
         node.setAttribute("checked",String.valueOf(info.isChecked()));
         node.setAttribute("visible",String.valueOf(info.isVisibleToUser()));
+        node.setAttribute("password",String.valueOf(info.isPassword()));
+        node.setAttribute("focused",String.valueOf(info.isFocused()));
         node.setAttribute("bounds","["+Math.max(0,r.left)+","+Math.max(0,r.top)+"]["+Math.max(0,r.right)+","+Math.max(0,r.bottom)+"]");
         for(int i=0;i<info.getChildCount();i++)append(doc,node,info.getChild(i),depth+1,count);
     }
     private String str(Object value){return value==null?"":value.toString();}
+    public String screenshot(java.nio.file.Path destination) throws Exception {
+        if(Build.VERSION.SDK_INT<30)return "screenshot_requires_android_11";
+        CountDownLatch done=new CountDownLatch(1);String[] error={"screenshot_timeout"};
+        takeScreenshot(Display.DEFAULT_DISPLAY,getMainExecutor(),new TakeScreenshotCallback(){
+            @Override public void onSuccess(ScreenshotResult result){
+                HardwareBuffer buffer=result.getHardwareBuffer();Bitmap hardware=null,copy=null;
+                try{
+                    hardware=Bitmap.wrapHardwareBuffer(buffer,result.getColorSpace());
+                    if(hardware==null)throw new IllegalStateException();
+                    copy=hardware.copy(Bitmap.Config.ARGB_8888,false);
+                    try(FileOutputStream file=new FileOutputStream(destination.toFile())){
+                        if(!copy.compress(Bitmap.CompressFormat.PNG,100,file))throw new IllegalStateException();
+                    }
+                    error[0]=null;
+                }catch(Exception failure){error[0]="screenshot_write_failed";}
+                finally{if(copy!=null)copy.recycle();if(hardware!=null)hardware.recycle();buffer.close();done.countDown();}
+            }
+            @Override public void onFailure(int code){error[0]="android_screenshot_error_"+code;done.countDown();}
+        });
+        done.await(10,TimeUnit.SECONDS);return error[0];
+    }
     public boolean gesture(int x1,int y1,int x2,int y2,long duration) throws Exception {
         CountDownLatch done=new CountDownLatch(1);boolean[] success={false};
         new Handler(Looper.getMainLooper()).post(()->{

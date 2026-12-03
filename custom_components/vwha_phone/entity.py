@@ -29,4 +29,4 @@ class PhoneEntity(CoordinatorEntity):
     @property
     def extra_state_attributes(self):
         data = self.coordinator.data or {}
-        return {key: data.get(key) for key in ('observed_at', 'vehicle_reported_at', 'partial_read', 'reason')}
+        return {key: data.get(key) for key in ('observed_at', 'vehicle_reported_at', 'partial_read', 'reason', 'recovery')}

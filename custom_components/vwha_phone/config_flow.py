@@ -4,12 +4,18 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from . import DOMAIN
+from homeassistant.core import callback
+from . import DOMAIN, DEFAULT_SCAN_INTERVAL, MIN_SCAN_INTERVAL, MAX_SCAN_INTERVAL
 from .api import BridgeAuthError, BridgeError, PhoneClient
 
 
 class PhoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return PhoneOptionsFlow()
 
     async def async_step_user(self, user_input=None):
         return await self._form('user', user_input)
@@ -58,3 +64,20 @@ class PhoneConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Required('port', default=defaults.get('port', 8129)): vol.All(vol.Coerce(int), vol.Range(min=1, max=65535)),
             vol.Required('token'): selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
         }))
+
+
+class PhoneOptionsFlow(config_entries.OptionsFlow):
+    async def async_step_init(self, user_input=None):
+        schema = vol.Schema({
+            vol.Required('scan_interval', default=self.config_entry.options.get('scan_interval', DEFAULT_SCAN_INTERVAL)):
+                vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL)),
+        })
+        errors = {}
+        if user_input is not None:
+            try:
+                values = schema(user_input)
+            except vol.Invalid:
+                errors['base'] = 'invalid_interval'
+            else:
+                return self.async_create_entry(title='', data={**self.config_entry.options, **values})
+        return self.async_show_form(step_id='init', data_schema=schema, errors=errors)

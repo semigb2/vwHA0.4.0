@@ -13,6 +13,18 @@ public class NativeBackend implements DeviceBackend {
     private final Context context;
     public NativeBackend(Context context){this.context=context;}
     public boolean ready(){return VwAccessibility.instance!=null;}
+    public boolean reopenApp() throws Exception {
+        if(!ready() || ((KeyguardManager)context.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked())return false;
+        Intent launch=context.getPackageManager().getLaunchIntentForPackage("com.volkswagen.weconnect");
+        if(launch==null)return false;
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        context.startActivity(launch);Thread.sleep(2000);return true;
+    }
+    public String screenshot(java.nio.file.Path destination) throws Exception {
+        if(!ready())return "accessibility_not_ready";
+        if(((KeyguardManager)context.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked())return "phone_locked";
+        return VwAccessibility.instance.screenshot(destination);
+    }
     public boolean prepareRead() throws Exception {
         if(!ready() || ((KeyguardManager)context.getSystemService(Context.KEYGUARD_SERVICE)).isKeyguardLocked())return false;
         Document doc=capture();

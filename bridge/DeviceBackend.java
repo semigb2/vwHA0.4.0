@@ -9,4 +9,6 @@ public interface DeviceBackend {
     String appVersion();
     boolean ready();
     boolean prepareRead() throws Exception;
+    boolean reopenApp() throws Exception;
+    String screenshot(java.nio.file.Path destination) throws Exception;
 }

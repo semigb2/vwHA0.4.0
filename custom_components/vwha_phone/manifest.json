@@ -1,7 +1,7 @@
 {
   "domain": "vwha_phone",
   "name": "vwHA Telefon",
-  "version": "0.4.0",
+  "version": "0.4.3",
   "config_flow": true,
   "documentation": "https://github.com/semigb2/vwHA0.4.0#readme",
   "iot_class": "local_polling",
