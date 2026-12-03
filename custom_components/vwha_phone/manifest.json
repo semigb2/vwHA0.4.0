@@ -3,10 +3,12 @@
   "name": "vwHA Telefon",
   "version": "0.4.0",
   "config_flow": true,
-  "documentation": "https://github.com/OWNER/REPOSITORY#readme",
+  "documentation": "https://github.com/semigb2/vwHA0.4.0#readme",
   "iot_class": "local_polling",
   "integration_type": "device",
-  "codeowners": [],
+  "codeowners": [
+    "@semigb2"
+  ],
   "requirements": [],
-  "issue_tracker": "https://github.com/OWNER/REPOSITORY/issues"
+  "issue_tracker": "https://github.com/semigb2/vwHA0.4.0/issues"
 }
